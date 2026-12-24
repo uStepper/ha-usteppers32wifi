@@ -1,0 +1,12 @@
+{
+  "domain": "ustepper_wifi",
+  "name": "uStepper S32 WiFi",
+  "codeowners": ["@uStepper"],
+  "config_flow": true,
+  "documentation": "https://github.com/uStepper/ha-usteppers32wifi",
+  "issue_tracker": "https://github.com/uStepper/ha-usteppers32wifi/issues",
+  "iot_class": "local_polling",
+  "integration_type": "device",
+  "requirements": [],
+  "version": "0.1.0"
+}

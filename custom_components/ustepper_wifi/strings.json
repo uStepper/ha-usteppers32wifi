@@ -1,0 +1,32 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "uStepper S32 WiFi Shield",
+        "description": "Enter the shield's IP address or hostname and its admin/hotspot password. The shield must be connected to the same network as Home Assistant.",
+        "data": {
+          "host": "Host or IP address",
+          "password": "Admin password"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Re-authenticate uStepper S32 WiFi Shield",
+        "description": "The password for {host} was rejected. Enter the current admin password.",
+        "data": {
+          "password": "Admin password"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not reach the shield. Check its address and that it is on the same network.",
+      "invalid_auth": "Wrong admin password.",
+      "invalid_device": "The device answered but does not identify as a uStepper S32 WiFi Shield.",
+      "needs_setup": "Complete the shield's first-time browser setup before adding it to Home Assistant."
+    },
+    "abort": {
+      "already_configured": "This shield is already configured.",
+      "reauth_successful": "Re-authentication succeeded.",
+      "reauth_failed": "Re-authentication failed."
+    }
+  }
+}
