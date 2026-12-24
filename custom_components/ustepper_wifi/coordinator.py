@@ -83,7 +83,7 @@ class UStepperCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             result = await self.client.async_post(path, payload)
         except ShieldApiError as err:
             raise HomeAssistantError(str(err)) from err
-        await self.async_request_refresh()
+        await self.async_refresh()
         return result
 
     async def async_set_mode(self, mode: str) -> None:

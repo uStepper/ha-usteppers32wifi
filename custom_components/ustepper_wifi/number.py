@@ -74,7 +74,7 @@ class UStepperNumber(UStepperEntity, NumberEntity):
 
     @property
     def native_value(self):
-        value = self.value(self.desc.path)
+        value = self.status_value(self.desc.path)
         if isinstance(value, (int, float)):
             return float(value)
         return None

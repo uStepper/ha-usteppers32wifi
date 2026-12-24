@@ -33,5 +33,5 @@ class UStepperEntity(CoordinatorEntity[UStepperCoordinator]):
     def device_info(self) -> DeviceInfo:
         return self.coordinator.device_info
 
-    def value(self, path: str, default: Any = None) -> Any:
+    def status_value(self, path: str, default: Any = None) -> Any:
         return dig(self.coordinator.data or {}, path, default)

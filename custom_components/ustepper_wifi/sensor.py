@@ -110,7 +110,7 @@ class UStepperSensor(UStepperEntity, SensorEntity):
 
     @property
     def native_value(self) -> Any:
-        value = self.value(self._path)
+        value = self.status_value(self._path)
         if isinstance(value, bool):
             return int(value)
         return value
@@ -138,7 +138,7 @@ class UStepperEnumSensor(UStepperEntity, SensorEntity):
 
     @property
     def native_value(self) -> str | None:
-        value = self.value(self._path)
+        value = self.status_value(self._path)
         if value is None:
             return None
         if self._mapping is not None:

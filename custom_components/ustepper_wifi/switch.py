@@ -38,7 +38,7 @@ class UStepperRs485Switch(UStepperEntity, SwitchEntity):
 
     @property
     def is_on(self) -> bool:
-        return bool(self.value("rs485.enabled", False))
+        return bool(self.status_value("rs485.enabled", False))
 
     async def async_turn_on(self, **kwargs) -> None:
         await self.coordinator.async_set_rs485_enabled(True)
