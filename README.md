@@ -5,7 +5,7 @@ unified firmware 2.0.0:
 
 - one ESP32-C3 firmware serves the browser GUI, the RS485 Modbus gateway and
   this integration
-- talks to the shield's local REST API over WiFi (no ESPHome build needed)
+- talks to the shield's local REST API over WiFi (no separate smart-home firmware)
 - works from automations with one-shot moves, mode changes, tuning, inputs and
   replay services
 
@@ -18,8 +18,7 @@ unified firmware 2.0.0:
 [![Open in Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=uStepper&repository=ha-usteppers32wifi&category=integration)
 
 > **Status:** 0.1.0. Requires the unified firmware 2.0.0 with the shield joined
-> to the same 2.4 GHz home WiFi network as Home Assistant. The optional
-> separate ESPHome build is not required by this integration.
+> to the same 2.4 GHz home WiFi network as Home Assistant.
 
 ---
 
@@ -132,9 +131,6 @@ action:
   machinery, and keep the shaft free during S32 reset for TORQUE calibration.
 - The shield serves plain HTTP on the local network. Use it on a trusted
   network and do not expose port 80 from the internet.
-- For a Home Assistant-native ESPHome device instead, use the separate
-  `ustepper.yaml` and prebuilt ESPHome image shipped with the firmware; do not
-  run both on the same shield at once.
 
 ## Troubleshooting
 
