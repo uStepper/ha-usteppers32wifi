@@ -11,12 +11,14 @@ from homeassistant.exceptions import HomeAssistantError
 
 from .const import (
     DOMAIN,
+    SERVICE_ABORT_HOMING,
     SERVICE_CONFIGURE_INPUT,
     SERVICE_DELETE_JOB,
     SERVICE_MOVE_ABSOLUTE,
     SERVICE_MOVE_RELATIVE,
     SERVICE_PAUSE_PLAYBACK,
     SERVICE_RESUME_PLAYBACK,
+    SERVICE_START_HOMING,
     SERVICE_START_PLAYBACK,
     SERVICE_START_RECORDING,
     SERVICE_STOP_RECORDING,
@@ -89,6 +91,12 @@ def _handler(hass: HomeAssistant, name: str):
             await _coordinator(hass, call).async_set_input_cfg(
                 int(call.data["index"]), int(call.data["cfg"])
             )
+    elif name == SERVICE_START_HOMING:
+        async def handler(call: ServiceCall) -> None:
+            await _coordinator(hass, call).async_start_homing()
+    elif name == SERVICE_ABORT_HOMING:
+        async def handler(call: ServiceCall) -> None:
+            await _coordinator(hass, call).async_abort_homing()
     else:  # pragma: no cover
         raise ValueError(name)
     return handler
@@ -117,6 +125,8 @@ SERVICE_SCHEMAS: dict[str, vol.Schema] = {
         vol.Required("index"): vol.All(vol.Coerce(int), vol.Range(min=0, max=3)),
         vol.Required("cfg"): vol.All(vol.Coerce(int), vol.Range(min=0, max=65535)),
     }),
+    SERVICE_START_HOMING: vol.Schema(_entry_selector()),
+    SERVICE_ABORT_HOMING: vol.Schema(_entry_selector()),
 }
 
 

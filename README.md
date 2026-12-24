@@ -6,8 +6,8 @@ unified firmware 2.0.0:
 - one ESP32-C3 firmware serves the browser GUI, the RS485 Modbus gateway and
   this integration
 - talks to the shield's local REST API over WiFi (no separate smart-home firmware)
-- works from automations with one-shot moves, mode changes, tuning, inputs and
-  replay services
+- works from automations with one-shot moves, mode changes, homing, tuning,
+  inputs and replay services
 
 **Firmware repository:**
 [uStepper/uStepperS32WiFiShield](https://github.com/uStepper/uStepperS32WiFiShield)
@@ -17,7 +17,7 @@ unified firmware 2.0.0:
 
 [![Open in Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=uStepper&repository=ha-usteppers32wifi&category=integration)
 
-> **Status:** 0.1.0. Requires the unified firmware 2.0.0 with the shield joined
+> **Status:** 0.2.0. Requires the unified firmware 2.0.0 with the shield joined
 > to the same 2.4 GHz home WiFi network as Home Assistant.
 
 ---
@@ -34,13 +34,13 @@ You need two things: the unified shield firmware and this integration.
 3. Join the open setup hotspot `uStepper-XXXXXX`, open
    `http://192.168.4.1`, name the shield and set the admin password.
 4. Under **Settings -> Device & WiFi**, add your **2.4 GHz home WiFi**. Home
-   Assistant reaches the shield over this network; the local hotspot remains a
+   Assistant reaches the shield over this network. The local hotspot remains a
    fallback. Note the shield's IP address or hostname
    (`ustepper-xxxxxx.local`).
 5. On the S32, run a Modbus RTU sketch on Serial2 (D4/D5) at **500 kbaud**,
    slave ID 1. Use `ModbusSlaveCompliantPosition` from the updated uStepper S32
-   library for Spring/Force and replay; keep the shaft free and stationary
-   during reset for TORQUE calibration.
+   library for Compliant, Direct torque, homing and replay. Keep the shaft free
+   and stationary during reset for TORQUE calibration.
 
 ### 2. Install this integration
 
@@ -71,25 +71,41 @@ reboots or updates (the session token is per boot).
 
 | Platform | Typical entities |
 |---|---|
-| `sensor` | Position, target angle, torque, target error, velocities, coil current, limits, spring feel, manual gains, link diagnostics, RS485 counters, enum sensors for loop mode/owner/stream/playback state |
-| `binary_sensor` | Shield online, S32 link, extended profile, torque ready, torque outputs enabled, moving, stream/playback/recording active, torque fault, RS485 enabled, home WiFi connected, input D0/D1/D7/D8 active |
-| `select` | **Mode**: Hold position, Spring to position, Turn continuously, Apply force, Turn freely |
-| `number` | Target angle (absolute move), max velocity/acceleration, running current, stiffness, spring force limit, torque limit, yield band, manual Kp/Kd/Ki |
-| `button` | Stop / Hold, Turn freely, Zero position, Clear torque fault, Stop playback |
+| `sensor` | Position, target position, torque, target error, velocities, coil current, limits, compliant feel, manual gains, link diagnostics, RS485 counters, homing state/result, enum sensors for loop mode/owner/stream/playback state |
+| `binary_sensor` | Shield online, S32 link, extended profile, torque capable/ready, torque outputs enabled, homing capable/active, moving, stream/playback/recording active, torque fault, RS485 enabled, home WiFi connected, input D0/D1/D7/D8 active |
+| `select` | **Loop mode**, **Motion mode**, **Brake mode**, **Homing direction** |
+| `number` | Target angle (absolute move), max velocity/acceleration, **Run current**, stiffness, spring force limit, torque limit, yield band, manual Kp/Kd/Ki, homing velocity/threshold/timeout |
+| `button` | Stop, Freewheel, Home, Abort homing, Zero position, Clear torque fault, Stop playback |
 | `switch` | RS485 bridge enabled, input D0/D1/D7/D8 enabled |
 
-### Mode mapping
+### Modes
 
-| Select option | S32 behaviour | API mode |
-|---|---|---|
-| Hold position | Closed loop, absolute angle | `hold` |
-| Spring to position | Compliant position (TORQUE, outputs enabled) | `spring` |
-| Turn continuously | Closed loop, speed | `speed` |
-| Apply force | Direct torque (TORQUE, outputs enabled) | `force` |
-| Turn freely | Freewheel / outputs released | `free` |
+The select labels match the shield GUI, S32 register map and S32 examples.
 
-`Spring to position` and `Apply force` require a calibrated TORQUE sketch
-(`ModbusSlaveCompliantPosition`).
+| Select | Options |
+|---|---|
+| **Loop mode** (register 22) | Open loop `0`, Closed loop `1`, Compliant `2`, Direct torque `3` |
+| **Motion mode** (register 17) | Absolute Angle `0`, Speed `1`, Relative Angle `3` |
+| **Brake mode** (register 16) | Freewheel `0`, Cool brake `1`, Hard brake `2`, Compliant stop `3` |
+| **Homing direction** | Counter-clockwise (CCW) `0`, Clockwise (CW) `1` |
+
+- **Open loop** runs the step driver without encoder correction. **Closed loop**
+  uses encoder position and speed control.
+- **Compliant** and **Direct torque** require a calibrated TORQUE sketch
+  (`ModbusSlaveCompliantPosition`). Their options are hidden when calibration
+  is not ready.
+- In **Compliant** and **Direct torque**, **Cool brake** and **Hard brake** are
+  hidden because they are step-driver standstill modes. Only Freewheel and
+  Compliant stop apply there.
+- **Hard brake** uses the same current as **Run current**.
+- **Stop** applies the currently selected **Brake mode**. **Freewheel** is a
+  one-shot action that selects Freewheel and releases the outputs.
+- **Motion mode** is not used in Direct torque and its select is unavailable
+  there.
+- **Home** runs the configured StallGuard homing sequence and then sets that
+  position as 0°. From Compliant or Direct torque it temporarily uses Closed
+  loop and restores the previous mode afterwards. Defaults are 40 RPM,
+  threshold 4, direction CW and a 60 second timeout.
 
 ### Services
 
@@ -100,12 +116,14 @@ configured.
 |---|---|---|
 | `ustepper_wifi.move_relative` | `value` (degrees) | Relative move from the current position |
 | `ustepper_wifi.move_absolute` | `value` (degrees) | Move to an absolute angle |
-| `ustepper_wifi.start_playback` | `job_id`, `speed` (0.25–2), `repeat` | Replay a stored recording |
-| `ustepper_wifi.pause_playback` / `resume_playback` / `stop_playback` | — | Buffered replay control |
-| `ustepper_wifi.start_recording` | — | Start a 20 Hz teach recording |
+| `ustepper_wifi.start_homing` | - | Start the configured homing sequence |
+| `ustepper_wifi.abort_homing` | - | Abort a running homing sequence |
+| `ustepper_wifi.start_playback` | `job_id`, `speed` (0.25-2), `repeat` | Replay a stored recording |
+| `ustepper_wifi.pause_playback` / `resume_playback` / `stop_playback` | - | Buffered replay control |
+| `ustepper_wifi.start_recording` | - | Start a 20 Hz teach recording |
 | `ustepper_wifi.stop_recording` | `name` | Stop and save the recording |
 | `ustepper_wifi.delete_job` | `job_id` | Delete a stored recording |
-| `ustepper_wifi.configure_input` | `index` (0–3), `cfg` | Write an input configuration word |
+| `ustepper_wifi.configure_input` | `index` (0-3), `cfg` | Write an input configuration word |
 
 Example automation action:
 
@@ -120,13 +138,13 @@ action:
 
 - The integration uses the REST API (`http://<shield>/api/*`) and polls every
   2 seconds. It does not open a continuous 20 Hz stream, so automations use
-  one-shot moves, modes and Stop/Hold rather than competing with the GUI for
+  one-shot moves, modes, homing and Stop rather than competing with the GUI for
   live streaming ownership.
 - The unified firmware has one motion owner at a time. While the browser
   streams a target or replays a job, an RS485 master receives exception `0x06`
-  for motion writes; Stop/Hold and reads still pass. Configure inputs and
-  motion limits on the shield's web page or with the entities/services here.
-- `Stop / Hold` and the input actions are **software safety functions**, not a
+  for motion writes. Stop and reads still pass. Configure inputs and motion
+  limits on the shield's web page or with the entities/services here.
+- **Stop**, **Home** and the input actions are **software functions**, not a
   certified emergency stop. Keep a hardwired safety-rated stop for unattended
   machinery, and keep the shaft free during S32 reset for TORQUE calibration.
 - The shield serves plain HTTP on the local network. Use it on a trusted
@@ -137,19 +155,21 @@ action:
 | Problem | Try |
 |---|---|
 | Cannot connect during setup | Check the shield is on the same network/VLAN as Home Assistant, reach `http://<shield-ip>/api/info` in a browser, and check 2.4 GHz WiFi signal |
-| Wrong password | Use the shield's admin/hotspot password (the one set during setup); if it was changed, Home Assistant will prompt to re-authenticate |
+| Wrong password | Use the shield's admin/hotspot password (the one set during setup). If it was changed, Home Assistant will prompt to re-authenticate |
 | Needs setup error | Complete first-time setup in the shield browser UI first |
 | S32 link sensor is off | Check the S32 sketch runs Modbus RTU on Serial2 D4/D5 at 500 kbaud, ID 1, and the shield is seated on both headers |
-| Torque ready is off / mode select rejects Spring or Force | Check S32 TORQUE calibration; keep the shaft free and stationary during reset, clear the fault and reset |
-| Entities are unavailable | Check the shield is still on WiFi and the integration loaded; reload the integration from Devices & services |
-| Values are stale | The shield polls the S32 at 20–50 Hz; the integration samples `/api/status` every 2 seconds |
+| Torque ready is off or Compliant/Direct torque are missing | Check S32 TORQUE calibration. Keep the shaft free and stationary during reset, clear the fault and reset |
+| Homing is unavailable | Use the updated S32 profile 2 firmware with the homing capability bit and confirm the shield firmware is 2.0.0 or later |
+| Homing times out or triggers too early | Adjust homing velocity and StallGuard threshold, then save the settings and try again |
+| Entities are unavailable | Check the shield is still on WiFi and the integration loaded. Reload the integration from Devices & services |
+| Values are stale | The shield polls the S32 at 20-50 Hz. The integration samples `/api/status` every 2 seconds |
 
 ## Compatibility
 
 - Home Assistant 2024.6 or newer (tested against the unified firmware 2.0.0 API)
 - uStepper S32 WiFi Shield unified firmware 2.0.0
-- uStepper S32 library with extended profile 2 for stream/replay/inputs;
-  profile 1 S32 sketches still work with reduced features
+- uStepper S32 library with extended profile 2 including homing support for
+  homing, stream/replay/inputs. Older profile 2 sketches work without homing.
 
 ## Manual installation
 

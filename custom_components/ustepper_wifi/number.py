@@ -33,7 +33,10 @@ NUMBERS: tuple[NumberDescription, ...] = (
     NumberDescription("target_angle", "Target angle", "motion.targetAngle", -36000, 36000, 0.1, "°", None, None, "mdi:angle-acute"),
     NumberDescription("max_velocity", "Max velocity", "motion.maxVelocity", 1, 1000, 1, "RPM", "maxVelocity", EntityCategory.CONFIG),
     NumberDescription("max_acceleration", "Max acceleration", "motion.maxAcceleration", 1, 330, 1, "rev/s²", "maxAcceleration", EntityCategory.CONFIG),
-    NumberDescription("running_current", "Running current", "motion.runCurrent", 1, 100, 1, "%", "runCurrent", EntityCategory.CONFIG),
+    NumberDescription("run_current", "Run current", "motion.runCurrent", 1, 100, 1, "%", "runCurrent", EntityCategory.CONFIG),
+    NumberDescription("homing_velocity", "Homing velocity", "motion.homing.configuredVelocity", 10, 1000, 1, "RPM", "homingVelocity", EntityCategory.CONFIG),
+    NumberDescription("homing_threshold", "Homing threshold", "motion.homing.configuredThreshold", -64, 63, 1, None, "homingThreshold", EntityCategory.CONFIG),
+    NumberDescription("homing_timeout", "Homing timeout", "motion.homing.configuredTimeout", 1, 600, 1, "s", "homingTimeout", EntityCategory.CONFIG),
     NumberDescription("stiffness", "Stiffness preset", "motion.stiffness", 1, 5, 1, None, "stiffness", EntityCategory.CONFIG, "mdi:tune-variant"),
     NumberDescription("compliance_torque", "Spring force limit", "motion.complianceTorque", 0, 100, 0.5, "%", "complianceTorque", EntityCategory.CONFIG),
     NumberDescription("torque_limit", "Global torque limit", "motion.torqueLimit", 0, 100, 0.5, "%", "torqueLimit", EntityCategory.CONFIG),
@@ -84,6 +87,6 @@ class UStepperNumber(UStepperEntity, NumberEntity):
             await self.coordinator.async_move(float(value), False)
             return
         payload_value: float | int = value
-        if self.desc.config_key == "stiffness":
+        if self.desc.config_key in ("stiffness", "homingThreshold", "homingTimeout"):
             payload_value = int(round(value))
         await self.coordinator.async_post_config({self.desc.config_key: payload_value})

@@ -16,6 +16,8 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import (
     DOMAIN,
+    HOMING_RESULT_OPTIONS,
+    HOMING_STATE_OPTIONS,
     LOOP_NAME_OPTIONS,
     MOTION_OWNER_OPTIONS,
     STREAM_STATUS_OPTIONS,
@@ -41,7 +43,7 @@ SENSORS: tuple[tuple[str, str, str, str | None, bool, bool], ...] = (
     ("yield_band", "Yield band", "motion.yieldBand", "°", False, True),
     ("max_velocity", "Max velocity", "motion.maxVelocity", "RPM", False, True),
     ("max_acceleration", "Max acceleration", "motion.maxAcceleration", "rev/s²", False, True),
-    ("running_current", "Running current", "motion.runCurrent", "%", False, True),
+    ("run_current", "Run current", "motion.runCurrent", "%", False, True),
     ("stiffness", "Stiffness preset", "motion.stiffness", None, False, True),
     ("kp", "Manual Kp", "motion.kp", "%/°", True, False),
     ("kd", "Manual Kd", "motion.kd", "%/(°/s)", True, False),
@@ -64,6 +66,8 @@ ENUM_SENSORS: tuple[tuple[str, str, str, tuple[str, ...], dict[int, str] | None]
     ("motion_owner", "Motion owner", "motion.owner", tuple(MOTION_OWNER_OPTIONS), None),
     ("stream_status", "Stream status", "motion.stream.status", tuple(STREAM_STATUS_OPTIONS), {0: "idle", 1: "active", 2: "timeout", 3: "rejected"}),
     ("trajectory_state", "Playback state", "motion.traj.state", tuple(TRAJ_STATE_OPTIONS), {0: "idle", 1: "armed", 2: "playing", 3: "paused", 4: "completed", 5: "underrun", 6: "error"}),
+    ("homing_state", "Homing state", "motion.homing.state", tuple(HOMING_STATE_OPTIONS), {0: "idle", 1: "homing", 2: "completed", 3: "failed"}),
+    ("homing_result", "Homing result", "motion.homing.result", tuple(HOMING_RESULT_OPTIONS), {0: "ok", 1: "invalid", 2: "unavailable", 3: "busy", 4: "gate closed", 5: "hold active", 6: "aborted", 7: "timeout"}),
 )
 
 

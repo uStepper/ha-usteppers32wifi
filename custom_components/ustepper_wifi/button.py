@@ -23,8 +23,10 @@ async def async_setup_entry(
     coordinator: UStepperCoordinator = hass.data[DOMAIN][entry.entry_id]
     async_add_entities(
         [
-            UStepperButton(coordinator, "stop", "Stop / Hold", coordinator.async_stop, "mdi:stop-circle-outline", None),
-            UStepperButton(coordinator, "freewheel", "Turn freely", coordinator.async_freewheel, "mdi:rotate-3d-variant", None),
+            UStepperButton(coordinator, "stop", "Stop", coordinator.async_stop, "mdi:stop-circle-outline", None),
+            UStepperButton(coordinator, "freewheel", "Freewheel", coordinator.async_freewheel, "mdi:rotate-3d-variant", None),
+            UStepperButton(coordinator, "home", "Home", coordinator.async_start_homing, "mdi:home-search-outline", None),
+            UStepperButton(coordinator, "abort_homing", "Abort homing", coordinator.async_abort_homing, "mdi:stop", EntityCategory.CONFIG),
             UStepperButton(coordinator, "zero_position", "Zero position", coordinator.async_zero, "mdi:crosshairs-gps", EntityCategory.CONFIG),
             UStepperButton(coordinator, "clear_fault", "Clear torque fault", coordinator.async_clear_fault, "mdi:alert-remove-outline", EntityCategory.CONFIG),
             UStepperButton(coordinator, "stop_playback", "Stop playback", coordinator.async_stop_playback, "mdi:stop", None),

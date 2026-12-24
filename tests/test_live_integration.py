@@ -20,8 +20,10 @@ from custom_components.ustepper_wifi.const import (
     CONF_HOST,
     CONF_PASSWORD,
     DOMAIN,
+    SERVICE_ABORT_HOMING,
     SERVICE_CONFIGURE_INPUT,
     SERVICE_DELETE_JOB,
+    SERVICE_START_HOMING,
     SERVICE_START_RECORDING,
     SERVICE_STOP_RECORDING,
 )
@@ -78,11 +80,11 @@ async def test_live_config_flow_and_entities(hass) -> None:
             "switch": len(switch_ids),
         },
     )
-    assert len(sensor_ids) >= 20
-    assert len(binary_ids) >= 8
-    assert len(select_ids) == 1
-    assert len(number_ids) >= 10
-    assert len(button_ids) >= 4
+    assert len(sensor_ids) >= 26
+    assert len(binary_ids) >= 10
+    assert len(select_ids) == 4
+    assert len(number_ids) >= 14
+    assert len(button_ids) >= 7
     assert len(switch_ids) >= 5
 
     # Live state values come from the real shield/S32.
@@ -102,20 +104,125 @@ async def test_live_config_flow_and_entities(hass) -> None:
     )
     print("torqueReady from live S32:", api_status["motion"]["torqueReady"])
 
-    # Safe control path: mode select -> Turn freely, then button -> Turn freely.
+    # Canonical mode selects mirror the S32 state.
+    loop_labels = {0: "Open loop", 1: "Closed loop", 2: "Compliant", 3: "Direct torque"}
+    loop_select = hass.states.get("select.ustepper_s32_loop_mode")
+    assert loop_select is not None and loop_select.state == loop_labels.get(
+        api_status["motion"]["loopMode"]
+    )
+    motion_labels = {0: "Absolute Angle", 1: "Speed", 3: "Relative Angle"}
+    motion_select = hass.states.get("select.ustepper_s32_motion_mode")
+    if api_status["motion"]["loopMode"] != 3:
+        assert motion_select is not None and motion_select.state == motion_labels.get(
+            api_status["motion"]["opMode"]
+        )
+    brake_select = hass.states.get("select.ustepper_s32_brake_mode")
+    assert brake_select is not None
+
+    # Safe loop select round-trip through Closed loop and back.
+    original_loop = loop_labels[api_status["motion"]["loopMode"]]
+    if original_loop != "Closed loop":
+        await hass.services.async_call(
+            "select",
+            "select_option",
+            {"entity_id": "select.ustepper_s32_loop_mode", "option": "Closed loop"},
+            blocking=True,
+        )
+        await _settle(hass)
+        assert hass.states.get("select.ustepper_s32_loop_mode").state == "Closed loop"
+        await hass.services.async_call(
+            "select",
+            "select_option",
+            {"entity_id": "select.ustepper_s32_loop_mode", "option": original_loop},
+            blocking=True,
+        )
+        await _settle(hass)
+
+    # Safe brake select: Freewheel releases the outputs and does not move.
     await hass.services.async_call(
         "select",
         "select_option",
-        {"entity_id": "select.ustepper_s32_mode", "option": "Turn freely"},
+        {"entity_id": "select.ustepper_s32_brake_mode", "option": "Freewheel"},
         blocking=True,
     )
     await _settle(hass)
+    assert hass.states.get("select.ustepper_s32_brake_mode").state == "Freewheel"
     outputs = hass.states.get("binary_sensor.ustepper_s32_torque_outputs_enabled")
     assert outputs is not None and outputs.state == "off"
-    if api_status["motion"]["torqueReady"]:
-        # In TORQUE mode freewheel is distinguishable from Hold/Spring.
-        mode = hass.states.get("select.ustepper_s32_mode")
-        assert mode is not None and mode.state == "Turn freely"
+
+    # Homing settings round-trip when the S32 profile supports homing.
+    homing_capable = hass.states.get("binary_sensor.ustepper_s32_homing_capable")
+    if homing_capable is not None and homing_capable.state == "on":
+        homing_velocity = hass.states.get("number.ustepper_s32_homing_velocity")
+        assert homing_velocity is not None and homing_velocity.state not in ("unknown", "unavailable")
+        original_homing_velocity = float(homing_velocity.state)
+        await hass.services.async_call(
+            "number",
+            "set_value",
+            {"entity_id": "number.ustepper_s32_homing_velocity", "value": 35},
+            blocking=True,
+        )
+        await _settle(hass)
+        assert float(hass.states.get("number.ustepper_s32_homing_velocity").state) == pytest.approx(35.0)
+        await hass.services.async_call(
+            "number",
+            "set_value",
+            {"entity_id": "number.ustepper_s32_homing_velocity", "value": original_homing_velocity},
+            blocking=True,
+        )
+        await _settle(hass)
+
+        direction = hass.states.get("select.ustepper_s32_homing_direction")
+        assert direction is not None and direction.state in (
+            "Clockwise (CW)",
+            "Counter-clockwise (CCW)",
+        )
+        other_direction = (
+            "Counter-clockwise (CCW)"
+            if direction.state == "Clockwise (CW)"
+            else "Clockwise (CW)"
+        )
+        await hass.services.async_call(
+            "select",
+            "select_option",
+            {"entity_id": "select.ustepper_s32_homing_direction", "option": other_direction},
+            blocking=True,
+        )
+        await _settle(hass)
+        assert hass.states.get("select.ustepper_s32_homing_direction").state == other_direction
+        await hass.services.async_call(
+            "select",
+            "select_option",
+            {"entity_id": "select.ustepper_s32_homing_direction", "option": direction.state},
+            blocking=True,
+        )
+        await _settle(hass)
+
+        homing_state = hass.states.get("sensor.ustepper_s32_homing_state")
+        homing_result = hass.states.get("sensor.ustepper_s32_homing_result")
+        assert homing_state is not None and homing_state.state in (
+            "idle",
+            "homing",
+            "completed",
+            "failed",
+        )
+        assert homing_result is not None
+
+        # Actual homing motion is opt-in because the shaft moves to an end stop.
+        if os.environ.get("USTEPPER_LIVE_HOMING"):
+            await hass.services.async_call(
+                DOMAIN, SERVICE_START_HOMING, {}, blocking=True
+            )
+            await _settle(hass, 0.5)
+            await hass.services.async_call(
+                DOMAIN, SERVICE_ABORT_HOMING, {}, blocking=True
+            )
+            await _settle(hass, 0.5)
+            assert hass.states.get("sensor.ustepper_s32_homing_state").state in (
+                "failed",
+                "idle",
+                "completed",
+            )
 
     # Configuration number round-trip (restores the original limit).
     velocity = hass.states.get("number.ustepper_s32_max_velocity")
@@ -138,13 +245,13 @@ async def test_live_config_flow_and_entities(hass) -> None:
     await _settle(hass)
     assert float(hass.states.get("number.ustepper_s32_max_velocity").state) == pytest.approx(original_velocity)
 
-    # Button path: Stop / Hold then Turn freely.
+    # Button path: Stop then Freewheel.
     await hass.services.async_call(
-        "button", "press", {"entity_id": "button.ustepper_s32_stop_hold"}, blocking=True
+        "button", "press", {"entity_id": "button.ustepper_s32_stop"}, blocking=True
     )
     await _settle(hass, 0.4)
     await hass.services.async_call(
-        "button", "press", {"entity_id": "button.ustepper_s32_turn_freely"}, blocking=True
+        "button", "press", {"entity_id": "button.ustepper_s32_freewheel"}, blocking=True
     )
     await _settle(hass)
     assert hass.states.get("binary_sensor.ustepper_s32_torque_outputs_enabled").state == "off"

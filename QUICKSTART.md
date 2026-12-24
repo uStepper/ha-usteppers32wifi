@@ -8,8 +8,9 @@ integration.
 
 - A 2.4 GHz WiFi network shared by Home Assistant and the shield
 - Home Assistant 2024.6 or newer with **Marketplace**
-- A uStepper S32 with a Modbus RTU sketch on Serial2 at 500 kbaud, slave ID 1
-  (`ModbusSlaveCompliantPosition` for compliant control)
+- A uStepper S32 with the updated Modbus RTU sketch on Serial2 at 500 kbaud,
+  slave ID 1 (`ModbusSlaveCompliantPosition` for compliant control, direct
+  torque and homing)
 - The shield's admin password
 
 > The shield is 2.4 GHz only. If your router uses separate names, use the
@@ -49,27 +50,36 @@ router. Open it in a browser to confirm the UI loads from your normal network.
 
 You should see one **uStepper S32 WiFi** device with:
 
-- **Position**, **Target position**, **Torque**, **Spring force limit** and
-  other sensors
-- **S32 link** and **Torque ready** binary sensors
-- a **Mode** select (Hold position, Spring to position, Turn continuously,
-  Apply force, Turn freely)
-- buttons for **Stop / Hold**, **Turn freely**, **Zero position** and
-  **Clear torque fault**
-- number controls for limits, tuning and target angle
+- **Position**, **Target position**, **Torque**, **Spring force limit**,
+  **Homing state** and other sensors
+- **S32 link**, **Torque ready**, **Homing capable** and **Homing active**
+  binary sensors
+- selects for **Loop mode**, **Motion mode**, **Brake mode** and
+  **Homing direction**
+- buttons for **Stop**, **Freewheel**, **Home**, **Abort homing**,
+  **Zero position** and **Clear torque fault**
+- number controls for limits, tuning, target angle and homing settings
 
-Try selecting **Spring to position** and changing the target angle, then press
-**Stop / Hold**. Keep the shaft free and stationary when resetting the S32
-with the compliant sketch.
+The mode labels match the shield web page and S32 register map:
+
+- **Loop mode:** Open loop, Closed loop, Compliant, Direct torque
+- **Motion mode:** Absolute Angle, Speed, Relative Angle
+- **Brake mode:** Freewheel, Cool brake, Hard brake, Compliant stop
+
+Try setting a target angle while **Loop mode** is Closed loop, then press
+**Stop**. **Stop** uses the selected **Brake mode**. Hard brake uses the same
+current as **Run current**. Keep the shaft free and stationary when resetting
+the S32 with the compliant sketch.
 
 ## If something does not work
 
 | Problem | Try |
 |---|---|
-| Cannot connect | Check the shield and Home Assistant are on the same network; open `http://<shield-ip>/api/info` in a browser |
-| Wrong password | Use the shield's admin password; if it changed, Home Assistant prompts to re-authenticate |
+| Cannot connect | Check the shield and Home Assistant are on the same network. Open `http://<shield-ip>/api/info` in a browser |
+| Wrong password | Use the shield's admin password. If it changed, Home Assistant prompts you to re-authenticate |
 | S32 link sensor is off | Check the S32 sketch, 500 kbaud on Serial2 D4/D5, slave ID 1, and shield seating |
-| Spring/Force unavailable | Fix S32 TORQUE calibration (free shaft during reset), clear fault and reset |
+| Compliant or Direct torque unavailable | Fix S32 TORQUE calibration. Keep the shaft free during reset, clear the fault and reset |
+| Homing unavailable | Update the S32 sketch to the profile 2 firmware with homing support |
 | No entities | Reload the integration or check the Home Assistant logs |
 
 Need help? Open an issue:

@@ -86,8 +86,20 @@ class UStepperCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         await self.async_refresh()
         return result
 
-    async def async_set_mode(self, mode: str) -> None:
-        await self._async_command("/api/control/mode", {"mode": mode})
+    async def async_set_loop_mode(self, mode: int) -> None:
+        await self._async_command("/api/control/loop-mode", {"mode": int(mode)})
+
+    async def async_set_motion_mode(self, mode: int) -> None:
+        await self._async_command("/api/control/motion-mode", {"mode": int(mode)})
+
+    async def async_set_brake_mode(self, mode: int) -> None:
+        await self._async_command("/api/control/brake-mode", {"mode": int(mode)})
+
+    async def async_start_homing(self) -> None:
+        await self._async_command("/api/control/home")
+
+    async def async_abort_homing(self) -> None:
+        await self._async_command("/api/control/home-abort")
 
     async def async_move(self, value: float, relative: bool = False) -> None:
         await self._async_command(
