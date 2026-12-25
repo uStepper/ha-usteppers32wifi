@@ -24,7 +24,7 @@ from .const import (
     TRAJ_STATE_OPTIONS,
 )
 from .coordinator import UStepperCoordinator
-from .entity import UStepperEntity, dig
+from .entity import UStepperEntity, dig, round_2
 
 # key, name, path, unit, diagnostic, enabled_default
 SENSORS: tuple[tuple[str, str, str, str | None, bool, bool], ...] = (
@@ -117,7 +117,7 @@ class UStepperSensor(UStepperEntity, SensorEntity):
         value = self.status_value(self._path)
         if isinstance(value, bool):
             return int(value)
-        return value
+        return round_2(value)
 
 
 class UStepperEnumSensor(UStepperEntity, SensorEntity):

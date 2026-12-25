@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 
 import pytest
 from homeassistant import config_entries
@@ -103,6 +104,16 @@ async def test_live_config_flow_and_entities(hass) -> None:
         api_status["motion"]["loopMode"]
     )
     print("torqueReady from live S32:", api_status["motion"]["torqueReady"])
+
+    # Numeric telemetry and input entities must never show more than two decimals.
+    numeric_re = re.compile(r"^-?\d+(\.\d+)?$")
+    for platform in ("sensor", "number"):
+        for entity_id in hass.states.async_entity_ids(platform):
+            state = hass.states.get(entity_id)
+            if state is None or not numeric_re.match(state.state):
+                continue
+            decimals = state.state.partition(".")[2]
+            assert len(decimals) <= 2, f"{entity_id} has more than two decimals: {state.state}"
 
     # Canonical mode selects mirror the S32 state.
     loop_labels = {0: "Open loop", 1: "Closed loop", 2: "Compliant", 3: "Direct torque"}

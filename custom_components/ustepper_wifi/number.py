@@ -12,7 +12,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DOMAIN
 from .coordinator import UStepperCoordinator
-from .entity import UStepperEntity
+from .entity import UStepperEntity, round_2
 
 
 @dataclass(frozen=True)
@@ -79,12 +79,14 @@ class UStepperNumber(UStepperEntity, NumberEntity):
     def native_value(self):
         value = self.status_value(self.desc.path)
         if isinstance(value, (int, float)):
-            return float(value)
+            rounded = round_2(float(value))
+            return rounded if rounded is not None else None
         return None
 
     async def async_set_native_value(self, value: float) -> None:
+        value = round(float(value), 2)
         if self.desc.config_key is None:
-            await self.coordinator.async_move(float(value), False)
+            await self.coordinator.async_move(value, False)
             return
         payload_value: float | int = value
         if self.desc.config_key in ("stiffness", "homingThreshold", "homingTimeout"):

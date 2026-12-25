@@ -17,7 +17,7 @@ unified firmware 2.0.0:
 
 [![Open in Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=uStepper&repository=ha-usteppers32wifi&category=integration)
 
-> **Status:** 0.2.0. Requires the unified firmware 2.0.0 with the shield joined
+> **Status:** 0.2.1. Requires the unified firmware 2.0.0 with the shield joined
 > to the same 2.4 GHz home WiFi network as Home Assistant.
 
 ---

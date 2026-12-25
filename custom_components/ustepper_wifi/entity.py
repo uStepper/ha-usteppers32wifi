@@ -2,12 +2,26 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .coordinator import UStepperCoordinator
+
+
+def round_2(value: Any) -> Any:
+    """Limit numeric telemetry to at most two decimal places."""
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            return None
+        return round(value, 2)
+    return value
 
 
 def dig(data: Any, path: str, default: Any = None) -> Any:
