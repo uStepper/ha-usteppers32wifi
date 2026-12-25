@@ -170,9 +170,11 @@ loop holds firmly and reports position/target in the same frame. If TORQUE boot
 calibration failed, the integration shows **Torque capable** on, **Torque ready**
 off and the **Calibration fault** code.
 
-**Telemetry:** **Moving** is debounced with the motion owner and **Velocity** is
-low-pass filtered with a zero deadband, so a compliant hold stays at 0 RPM and
-does not flicker between Moving and Compliant.
+**Telemetry:** **Moving** follows real shaft displacement, significant filtered
+velocity, active motion or a clearly non-zero compliant target error with dwell,
+ignoring tiny compliant-hold corrections. **Velocity** is low-pass filtered with
+a hysteresis zero band, so a compliant hold stays at 0 RPM and does not flicker
+between Moving and Compliant.
 
 ### Notes and limits
 
