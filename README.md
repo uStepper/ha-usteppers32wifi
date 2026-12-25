@@ -134,6 +134,46 @@ action:
       value: 90
 ```
 
+### Command ownership and handover
+
+The GUI, Home Assistant (REST) and an external RS485 master share one motor
+without a permanent reservation:
+
+- **Browser GUI:** A held speed lever/torque slider is a live stream; replay
+  owns motion while playing. Releasing, hiding the tab or losing the WebSocket
+  stops the stream. A mode change or move stops a running stream first.
+- **Home Assistant / REST:** Manual one-shot commands (mode selects, target
+  angle, moves, homing, replay, Stop/Freewheel) share the manual owner with the
+  browser GUI and are last-writer-wins. If a browser stream is active, the
+  shield stops it and sends a WebSocket `release` message so the browser drops
+  its hold instead of retrying. Manual commands are refused while replay is
+  active, homing is running or an RS485 lease is active; press **Stop** first.
+  **Stop** from Home Assistant also stops a browser stream/replay and tells the
+  browser to release.
+- **RS485 master:** Reads always pass. Motion writes return exception `0x06`
+  while the browser stream/replay, homing or an active manual command owns
+  motion. Once accepted, a motion write takes a 1.5 s lease refreshed by each
+  motion write and held while the shaft moves. GUI/Home Assistant manual
+  commands wait while that lease/motion is active. Stop/hold is always accepted
+  and clears ownership.
+- **Local inputs/homing:** A Hold input stops the S32 immediately and clears
+  browser/replay ownership. Homing owns the drive until it finishes or is
+  aborted.
+- **No automatic mirroring beyond status polling:** Every interface reads the
+  actual S32/shield state back; a change in one appears in the others on the
+  next status poll (2 seconds in Home Assistant, 20 Hz in the browser).
+
+**Closed loop hold:** Switching from Compliant or Direct torque to Closed loop
+re-initialises the S32 step driver with **Run current** applied to both run and
+standstill (hold) current, and re-aligns position/target coordinates, so Closed
+loop holds firmly and reports position/target in the same frame. If TORQUE boot
+calibration failed, the integration shows **Torque capable** on, **Torque ready**
+off and the **Calibration fault** code.
+
+**Telemetry:** **Moving** is debounced with the motion owner and **Velocity** is
+low-pass filtered with a zero deadband, so a compliant hold stays at 0 RPM and
+does not flicker between Moving and Compliant.
+
 ### Notes and limits
 
 - The integration uses the REST API (`http://<shield>/api/*`) and polls every
@@ -158,7 +198,8 @@ action:
 | Wrong password | Use the shield's admin/hotspot password (the one set during setup). If it was changed, Home Assistant will prompt to re-authenticate |
 | Needs setup error | Complete first-time setup in the shield browser UI first |
 | S32 link sensor is off | Check the S32 sketch runs Modbus RTU on Serial2 D4/D5 at 500 kbaud, ID 1, and the shield is seated on both headers |
-| Torque ready is off or Compliant/Direct torque are missing | Check S32 TORQUE calibration. Keep the shaft free and stationary during reset, clear the fault and reset |
+| Torque ready is off or Compliant/Direct torque are missing | Check S32 TORQUE calibration. Keep the shaft free and stationary during reset, clear the fault and reset. A failed TORQUE boot shows Torque capable on, Torque ready off and the Calibration fault reason |
+| Closed loop does not hold after leaving Compliant | Update the S32 sketch with uStepperS32 1.6.0 or later (restores step-driver run/hold current and coordinate alignment on loop switch), and check Run current |
 | Homing is unavailable | Use the updated S32 profile 2 firmware with the homing capability bit and confirm the shield firmware is 2.0.0 or later |
 | Homing times out or triggers too early | Adjust homing velocity and StallGuard threshold, then save the settings and try again |
 | Entities are unavailable | Check the shield is still on WiFi and the integration loaded. Reload the integration from Devices & services |

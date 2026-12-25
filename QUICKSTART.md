@@ -71,6 +71,11 @@ Try setting a target angle while **Loop mode** is Closed loop, then press
 current as **Run current**. Keep the shaft free and stationary when resetting
 the S32 with the compliant sketch.
 
+A target, mode change, Stop or Freewheel from Home Assistant stops any speed or
+torque control currently held in the browser; the browser then asks you to
+press a control again. Stop replay in the browser or from Home Assistant before
+changing loop mode or moving manually from another source.
+
 ## If something does not work
 
 | Problem | Try |
